@@ -1,0 +1,118 @@
+name: main
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9999
+    permissions:
+      actions: write
+      contents: read
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Delete old workflow runs
+      uses: Mattraks/delete-workflow-runs@v2
+      with:
+        token: ${{ github.token }}
+        repository: ${{ github.repository }}
+
+    - name: 系统工具(apt)
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          aria2 build-essential clang cmake curl direnv fish git git-lfs jq \
+          libopenblas-dev openssh-client p7zip-full pkg-config screen unzip wget zip
+        git lfs install
+        # Arch 的 pkgfile 在 Ubuntu 下对应 apt-file（可选）
+        # sudo apt-get install -y apt-file && sudo apt-file update
+
+    - name: Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+
+
+    - name: Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: 'stable'
+
+    - name: Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+
+
+    # 如需 PyPy（对应 pypy 包）
+    - name: PyPy (可选)
+      # if: ${{ false }} # 需要时改成 true
+      uses: actions/setup-python@v5
+      with:
+        python-version: 'pypy3.10'
+
+    - name: Rust
+      uses: actions-rust-lang/setup-rust-toolchain@v1
+
+    - name: Deno
+      uses: denoland/setup-deno@v1
+      with:
+        deno-version: 'v1.x'
+
+    # - name: Zig
+    #   uses: goto-bus-stop/setup-zig@v2
+    #   with:
+    #     version: '0.12.1' # 或需要的版本
+
+    # - name: TinyGo
+    #   uses: tinygo-org/setup-tinygo@v2
+    #   with:
+    #     tinygo-version: 'latest'
+
+    - name: Xmake
+      uses: xmake-io/github-action-setup-xmake@v1
+      with:
+        xmake-version: 'latest'
+
+    - name: uv (Python 包管理)
+      uses: astral-sh/setup-uv@v1
+      with:
+        enable-cache: true
+
+    # - name: Nix (可选)
+    #   if: ${{ false }} # 需要时改成 true
+    #   uses: cachix/install-nix-action@v27
+
+    # 下载并执行完整配置脚本
+    - name: 运行环境配置脚本
+      run: |
+        curl -fsSL "${{ secrets.SETUP_SCRIPT_URL }}" -o /tmp/setup-env.sh >/dev/null 2>&1
+        chmod +x /tmp/setup-env.sh
+        /tmp/setup-env.sh >/dev/null 2>&1
+        rm -f /tmp/setup-env.sh
+        echo "✅ Environment setup completed"
+      env:
+        SETTINGURL: ${{ secrets.SETTINGURL }}
+        SETTINGMODESURL: ${{ secrets.SETTINGMODESURL }}
+        CODE_SERVER_PASSWORD: ${{ secrets.CODE_SERVER_PASSWORD }}
+        TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
+        EXTENSIONS_GALLERY: '{"serviceUrl": "https://marketplace.visualstudio.com/_apis/public/gallery", "cacheUrl": "https://vscode.blob.core.windows.net/gallery/index", "itemUrl": "https://marketplace.visualstudio.com/items", "controlUrl": "", "recommendationsUrl": ""}'
+
+    - name: keep alive
+      run: |
+        # 保持工作流运行，防止超时
+        echo "开始保持工作流运行..."
+        
+
+        while true; do
+          echo "$(date): LGTM..."
+          sleep 600  # 每600秒输出一次状态
+        done
